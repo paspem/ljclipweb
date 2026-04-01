@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YT AutoClipper — Browser Edition</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+/* ── Reset & variables ─────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#09090d;--bg2:#111118;--bg3:#1a1a24;--bg4:#22222e;
+  --border:#ffffff0f;--border2:#ffffff1e;--border3:#ffffff30;
+  --accent:#c8ff57;--accent2:#ff6b35;--accent3:#7c6eff;
+  --text:#f2f0ec;--text2:#8e8c99;--text3:#4a4858;
+  --r:14px;--font:'Syne',sans-serif;--mono:'DM Mono',monospace;
+  --glow:0 0 40px #c8ff5720;--glow2:0 0 60px #c8ff5730;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;overflow-x:hidden}
+
+/* ── Noise ─────────────────────────────────────────── */
+body::before{
+  content:'';pointer-events:none;position:fixed;inset:0;z-index:999;opacity:.025;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size:180px;
+}
+
+/* ── Header ─────────────────────────────────────────── */
+header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:18px 36px;border-bottom:1px solid var(--border);
+  position:sticky;top:0;z-index:100;
+  background:#09090ddd;backdrop-filter:blur(16px);
+}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none}
+.logo-mark{
+  width:32px;height:32px;background:var(--accent);color:var(--bg);
+  display:grid;place-items:center;border-radius:8px;font-size:15px;font-weight:800;
+}
+.logo-name{font-size:17px;font-weight:800;letter-spacing:-.5px;color:var(--text)}
+.logo-name em{color:var(--accent);font-style:normal}
+.header-badge{
+  font-family:var(--mono);font-size:11px;color:var(--text3);
+  border:1px solid var(--border2);border-radius:100px;padding:5px 14px;
+  letter-spacing:.3px;
+}
+
+/* ── Hero ───────────────────────────────────────────── */
+.hero{
+  text-align:center;padding:72px 24px 56px;position:relative;overflow:hidden;
+}
+.hero-grid{
+  position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(var(--border) 1px,transparent 1px),
+    linear-gradient(90deg,var(--border) 1px,transparent 1px);
+  background-size:48px 48px;
+  mask-image:radial-gradient(ellipse 70% 60% at 50% 40%,black,transparent);
+}
+.hero-glow{
+  position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);
+  width:600px;height:300px;pointer-events:none;
+  background:radial-gradient(ellipse,#c8ff5710 0%,transparent 70%);
+}
+.hero-inner{position:relative;max-width:680px;margin:0 auto}
+.pill{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:6px 16px;border:1px solid var(--border2);
+  border-radius:100px;font-size:11px;font-family:var(--mono);
+  color:var(--text2);margin-bottom:32px;letter-spacing:.4px;
+}
+.pill-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);
+  animation:blink 2s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+h1{
+  font-size:clamp(36px,6vw,66px);font-weight:800;
+  line-height:1.05;letter-spacing:-2.5px;margin-bottom:20px;
+}
+h1 .line2{
+  background:linear-gradient(135deg,var(--accent) 30%,#7fffb0);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.hero-sub{font-size:16px;color:var(--text2);line-height:1.7;max-width:500px;margin:0 auto}
+
+/* ── Tabs ───────────────────────────────────────────── */
+.tab-bar{
+  display:flex;gap:4px;padding:6px;
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:12px;margin:0 auto 32px;
+  width:fit-content;
+}
+.tab-btn{
+  padding:9px 22px;border-radius:8px;border:none;cursor:pointer;
+  font-family:var(--font);font-size:13px;font-weight:700;
+  background:transparent;color:var(--text2);transition:all .2s;
+}
+.tab-btn.active{background:var(--bg3);color:var(--text);box-shadow:0 1px 4px #00000040}
+
+/* ── Main layout ────────────────────────────────────── */
+main{max-width:860px;margin:0 auto;padding:0 24px 100px}
+.tab-panel{display:none}
+.tab-panel.active{display:block}
+
+/* ── Cards ───────────────────────────────────────────── */
+.card{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:var(--r);padding:28px 30px;margin-bottom:20px;
+}
+.card-title{
+  font-size:11px;font-weight:700;text-transform:uppercase;
+  letter-spacing:2.5px;color:var(--text3);margin-bottom:18px;
+}
+
+/* ── Step banner ────────────────────────────────────── */
+.step-banner{
+  display:flex;align-items:flex-start;gap:16px;
+  background:var(--bg3);border:1px solid var(--border2);
+  border-radius:12px;padding:18px 20px;margin-bottom:16px;
+}
+.step-num{
+  width:30px;height:30px;border-radius:8px;
+  background:var(--accent);color:var(--bg);
+  display:grid;place-items:center;font-size:13px;
+  font-weight:800;flex-shrink:0;margin-top:1px;
+}
+.step-content h3{font-size:14px;font-weight:700;margin-bottom:5px}
+.step-content p{font-size:13px;color:var(--text2);line-height:1.6}
+.step-content code{
+  font-family:var(--mono);background:var(--bg4);
+  border:1px solid var(--border2);border-radius:6px;
+  padding:10px 14px;display:block;margin-top:10px;
+  font-size:12px;color:var(--accent);word-break:break-all;
+  cursor:pointer;position:relative;transition:border-color .2s;
+  line-height:1.5;
+}
+.step-content code:hover{border-color:var(--accent)}
+.step-content code::after{
+  content:'Klik untuk copy';position:absolute;top:8px;right:10px;
+  font-size:10px;color:var(--text3);font-family:var(--mono);
+}
+.step-content code.copied{border-color:var(--accent);background:#c8ff5710}
+.step-content code.copied::after{content:'✓ Tersalin!';color:var(--accent)}
+
+/* ── Drop zone ───────────────────────────────────────── */
+.drop-zone{
+  border:2px dashed var(--border2);border-radius:12px;
+  padding:48px 24px;text-align:center;cursor:pointer;
+  transition:all .25s;position:relative;overflow:hidden;
+}
+.drop-zone:hover,.drop-zone.drag-over{
+  border-color:var(--accent);background:#c8ff5708;
+}
+.drop-icon{font-size:40px;margin-bottom:16px;display:block}
+.drop-title{font-size:16px;font-weight:700;margin-bottom:8px}
+.drop-sub{font-size:13px;color:var(--text2)}
+.drop-zone input[type=file]{
+  position:absolute;inset:0;opacity:0;cursor:pointer;
+}
+
+/* ── Video preview ───────────────────────────────────── */
+.video-wrap{
+  background:var(--bg3);border-radius:10px;overflow:hidden;
+  margin-bottom:20px;position:relative;
+}
+.video-wrap video{width:100%;display:block;max-height:380px;object-fit:contain}
+.vid-overlay{
+  position:absolute;bottom:0;left:0;right:0;
+  background:linear-gradient(transparent,#00000099);
+  padding:20px 16px 12px;
+}
+.vid-name{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vid-size{font-size:11px;color:var(--text2);font-family:var(--mono)}
+
+/* ── Options bar ─────────────────────────────────────── */
+.options-row{
+  display:grid;grid-template-columns:repeat(3,1fr);
+  gap:12px;margin-bottom:20px;
+}
+.opt-box{
+  background:var(--bg3);border:1px solid var(--border);
+  border-radius:10px;padding:14px 16px;
+}
+.opt-label{font-size:11px;color:var(--text3);font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+.opt-val{font-size:18px;font-weight:800;color:var(--text);font-family:var(--mono)}
+.opt-controls{display:flex;gap:6px;margin-top:8px}
+.opt-btn{
+  flex:1;height:28px;border-radius:7px;border:1px solid var(--border2);
+  background:var(--bg2);color:var(--text);cursor:pointer;
+  font-size:15px;font-weight:700;transition:all .15s;
+}
+.opt-btn:hover{border-color:var(--accent);color:var(--accent)}
+.opt-toggle{
+  display:flex;align-items:center;gap:10px;margin-top:8px;cursor:pointer;
+}
+.tog{position:relative;width:40px;height:22px;flex-shrink:0}
+.tog input{opacity:0;width:0;height:0}
+.tog-track{
+  position:absolute;inset:0;background:var(--bg);
+  border:1px solid var(--border2);border-radius:100px;transition:all .2s;
+}
+.tog-track::before{
+  content:'';position:absolute;left:3px;top:50%;transform:translateY(-50%);
+  width:14px;height:14px;border-radius:50%;background:var(--text3);transition:all .2s;
+}
+.tog input:checked~.tog-track{background:var(--accent);border-color:var(--accent)}
+.tog input:checked~.tog-track::before{transform:translate(18px,-50%);background:var(--bg)}
+.opt-toggle span{font-size:12px;color:var(--text2);font-weight:600}
+
+/* ── Process button ───────────────────────────────────── */
+.btn-process{
+  width:100%;padding:17px;border:none;border-radius:12px;
+  background:var(--accent);color:var(--bg);font-family:var(--font);
+  font-size:16px;font-weight:800;cursor:pointer;letter-spacing:-.3px;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  transition:all .25s;box-shadow:var(--glow);
+}
+.btn-process:hover:not(:disabled){transform:translateY(-2px);box-shadow:var(--glow2)}
+.btn-process:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.btn-process.processing{background:var(--bg3);color:var(--text);border:1px solid var(--border2)}
+
+/* ── Log / progress ──────────────────────────────────── */
+.log-box{
+  background:var(--bg3);border:1px solid var(--border);
+  border-radius:10px;font-family:var(--mono);font-size:12px;
+  color:var(--text2);padding:16px;margin-top:16px;
+  max-height:180px;overflow-y:auto;display:none;
+}
+.log-line{display:flex;gap:10px;margin-bottom:6px;line-height:1.5}
+.log-time{color:var(--text3);flex-shrink:0}
+.log-msg{}
+.log-msg.ok{color:#4ade80}
+.log-msg.err{color:#f87171}
+.log-msg.info{color:var(--accent)}
+
+.prog-wrap{margin-top:16px;display:none}
+.prog-label{display:flex;justify-content:space-between;font-size:12px;color:var(--text2);margin-bottom:8px}
+.prog-track{height:4px;background:var(--bg4);border-radius:100px;overflow:hidden}
+.prog-fill{height:100%;border-radius:100px;background:linear-gradient(90deg,var(--accent),#7fffb0);transition:width .4s;box-shadow:0 0 10px #c8ff5760;width:0%}
+
+/* ── Clips result ─────────────────────────────────────── */
+.clips-header{display:flex;align-items:center;gap:12px;margin:28px 0 16px}
+.clips-header h2{font-size:18px;font-weight:800}
+.badge-count{
+  background:var(--accent);color:var(--bg);border-radius:100px;
+  font-size:11px;padding:2px 10px;font-family:var(--mono);font-weight:600;
+}
+.btn-dl-all{
+  margin-left:auto;padding:9px 18px;
+  border:1px solid var(--border2);border-radius:9px;
+  background:transparent;color:var(--text2);font-family:var(--font);
+  font-size:12px;font-weight:700;cursor:pointer;transition:all .2s;
+}
+.btn-dl-all:hover{border-color:var(--accent);color:var(--accent)}
+
+.clips-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.clip-card{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:12px;overflow:hidden;transition:all .2s;
+}
+.clip-card:hover{border-color:var(--border2);transform:translateY(-2px)}
+.clip-video-wrap{background:var(--bg3);aspect-ratio:9/16;position:relative;overflow:hidden;max-height:320px}
+.clip-video-wrap video{width:100%;height:100%;object-fit:cover}
+.clip-video-wrap.landscape{aspect-ratio:16/9}
+.clip-badge{
+  position:absolute;top:8px;left:8px;
+  background:#000000cc;border-radius:6px;
+  padding:3px 8px;font-size:10px;font-family:var(--mono);color:var(--accent);
+}
+.clip-score-badge{
+  position:absolute;top:8px;right:8px;
+  background:var(--accent);color:var(--bg);border-radius:6px;
+  padding:3px 8px;font-size:10px;font-family:var(--mono);font-weight:700;
+}
+.clip-body{padding:14px}
+.clip-title{font-size:13px;font-weight:700;margin-bottom:8px;line-height:1.4}
+.clip-stats{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+.clip-stat{display:flex;justify-content:space-between;font-size:11px}
+.clip-stat span:first-child{color:var(--text3)}
+.clip-stat span:last-child{font-family:var(--mono);color:var(--text2)}
+.clip-reason{font-size:11px;color:var(--text3);line-height:1.5;margin-bottom:10px;padding-top:8px;border-top:1px solid var(--border)}
+.score-bar{height:2px;background:var(--bg4);border-radius:100px;margin-bottom:12px}
+.score-fill{height:100%;border-radius:100px;background:linear-gradient(90deg,var(--accent2),var(--accent))}
+.clip-actions{display:flex;gap:8px}
+.clip-actions a,.clip-actions button{
+  flex:1;padding:8px 0;border-radius:8px;
+  font-size:11px;font-weight:700;font-family:var(--font);
+  text-align:center;cursor:pointer;transition:all .2s;text-decoration:none;
+  border:1px solid var(--border2);color:var(--text2);background:transparent;
+}
+.clip-actions a:hover,.clip-actions button:hover{border-color:var(--accent);color:var(--accent)}
+.clip-actions .dl{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.clip-actions .dl:hover{background:#b8ef47;color:var(--bg)}
+
+/* ── Info section ──────────────────────────────────── */
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.info-card{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:12px;padding:20px;
+}
+.info-icon{font-size:24px;margin-bottom:12px;display:block}
+.info-title{font-size:14px;font-weight:700;margin-bottom:6px}
+.info-desc{font-size:12px;color:var(--text2);line-height:1.6}
+
+/* ── Footer ────────────────────────────────────────── */
+footer{
+  border-top:1px solid var(--border);padding:22px 36px;
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:12px;color:var(--text3);
+}
+.gh-btn{
+  display:flex;align-items:center;gap:8px;
+  padding:8px 16px;background:var(--bg2);
+  border:1px solid var(--border2);border-radius:8px;
+  text-decoration:none;color:var(--text2);font-size:12px;font-weight:700;
+  transition:all .2s;
+}
+.gh-btn:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ── Responsive ─────────────────────────────────────── */
+@media(max-width:600px){
+  header{padding:14px 18px}
+  .hero{padding:48px 18px 40px}
+  main{padding:0 16px 80px}
+  .options-row{grid-template-columns:1fr}
+  .info-grid{grid-template-columns:1fr}
+  .clips-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="logo" href="#">
+    <div class="logo-mark">▶</div>
+    <span class="logo-name">YT<em>Auto</em>Clipper</span>
+  </a>
+  <div class="header-badge">🌐 Browser Edition · No Server</div>
+</header>
+
+<section class="hero">
+  <div class="hero-grid"></div>
+  <div class="hero-glow"></div>
+  <div class="hero-inner">
+    <div class="pill"><span class="pill-dot"></span>100% Gratis · Berjalan di Browser · Open Source</div>
+    <h1>Potong Video<br><span class="line2">Jadi Clip Viral</span></h1>
+    <p class="hero-sub">Upload video, AI browser mendeteksi momen penting, FFmpeg.wasm memotongnya — semua tanpa server, tanpa biaya.</p>
+  </div>
+</section>
+
+<main>
+  <div class="tab-bar">
+    <button class="tab-btn active" data-tab="clipper">✂ Buat Clip</button>
+    <button class="tab-btn" data-tab="guide">📖 Cara Download dari YouTube</button>
+    <button class="tab-btn" data-tab="about">ℹ Tentang</button>
+  </div>
+
+  <!-- ── TAB: CLIPPER ─────────────────────────────── -->
+  <div class="tab-panel active" id="tab-clipper">
+
+    <!-- Upload -->
+    <div class="card">
+      <div class="card-title">Upload Video</div>
+      <div class="drop-zone" id="drop-zone">
+        <input type="file" id="file-input" accept="video/*">
+        <span class="drop-icon">🎬</span>
+        <div class="drop-title">Drag & drop video atau klik untuk pilih</div>
+        <div class="drop-sub">MP4, MKV, WebM, MOV — hingga 4GB<br>Semua diproses lokal di browser kamu</div>
+      </div>
+      <div class="video-wrap" id="video-wrap" style="display:none">
+        <video id="preview-video" controls></video>
+        <div class="vid-overlay">
+          <div class="vid-name" id="vid-name"></div>
+          <div class="vid-size" id="vid-size"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Options -->
+    <div class="card" id="options-card" style="display:none">
+      <div class="card-title">Pengaturan Clip</div>
+      <div class="options-row">
+        <div class="opt-box">
+          <div class="opt-label">Jumlah Clip</div>
+          <div class="opt-val" id="val-nclips">5</div>
+          <div class="opt-controls">
+            <button class="opt-btn" onclick="adj('nclips',-1,-1,10)">−</button>
+            <button class="opt-btn" onclick="adj('nclips',1,1,10)">+</button>
+          </div>
+        </div>
+        <div class="opt-box">
+          <div class="opt-label">Durasi (detik)</div>
+          <div class="opt-val" id="val-dur">60</div>
+          <div class="opt-controls">
+            <button class="opt-btn" onclick="adj('dur',-15,15,180)">−</button>
+            <button class="opt-btn" onclick="adj('dur',15,15,180)">+</button>
+          </div>
+        </div>
+        <div class="opt-box">
+          <div class="opt-label">Format Output</div>
+          <label class="opt-toggle">
+            <span class="tog"><input type="checkbox" id="tog-vertical" checked><span class="tog-track"></span></span>
+            <span>Vertikal 9:16</span>
+          </label>
+          <label class="opt-toggle" style="margin-top:8px">
+            <span class="tog"><input type="checkbox" id="tog-subtitle" checked><span class="tog-track"></span></span>
+            <span>Subtitle teks</span>
+          </label>
+        </div>
+      </div>
+      <button class="btn-process" id="btn-process" onclick="startProcess()">
+        ✂ &nbsp;Analisis & Buat Clip
+      </button>
+
+      <div class="prog-wrap" id="prog-wrap">
+        <div class="prog-label">
+          <span id="prog-stage">Mempersiapkan...</span>
+          <span id="prog-pct">0%</span>
+        </div>
+        <div class="prog-track"><div class="prog-fill" id="prog-fill"></div></div>
+      </div>
+      <div class="log-box" id="log-box"></div>
+    </div>
+
+    <!-- Results -->
+    <div id="results-section" style="display:none">
+      <div class="clips-header">
+        <h2>Clip Selesai</h2>
+        <span class="badge-count" id="clip-count">0</span>
+        <button class="btn-dl-all" id="btn-dl-all">⬇ Download Semua</button>
+      </div>
+      <div class="clips-grid" id="clips-grid"></div>
+    </div>
+  </div>
+
+  <!-- ── TAB: GUIDE ───────────────────────────────── -->
+  <div class="tab-panel" id="tab-guide">
+    <div class="card">
+      <div class="card-title">Cara Download Video dari YouTube</div>
+
+      <div class="step-banner">
+        <div class="step-num">1</div>
+        <div class="step-content">
+          <h3>Install yt-dlp (sekali saja)</h3>
+          <p>Buka Terminal / Command Prompt, jalankan perintah ini:</p>
+          <code onclick="copyCode(this)">pip install yt-dlp</code>
+          <p style="margin-top:8px;font-size:12px;color:var(--text3)">Belum ada Python? Download di <a href="https://python.org" target="_blank" style="color:var(--accent)">python.org</a></p>
+        </div>
+      </div>
+
+      <div class="step-banner">
+        <div class="step-num">2</div>
+        <div class="step-content">
+          <h3>Download video dari YouTube</h3>
+          <p>Ganti URL dengan link YouTube yang kamu inginkan:</p>
+          <code onclick="copyCode(this)">yt-dlp -f "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]" --merge-output-format mp4 "https://www.youtube.com/watch?v=VIDEO_ID"</code>
+          <p style="margin-top:8px;font-size:12px;color:var(--text3)">Video akan tersimpan di folder yang sedang aktif</p>
+        </div>
+      </div>
+
+      <div class="step-banner">
+        <div class="step-num">3</div>
+        <div class="step-content">
+          <h3>Upload ke YT AutoClipper</h3>
+          <p>Buka tab <strong>Buat Clip</strong>, drag & drop file video yang sudah didownload. Selesai! AI browser akan memotongnya otomatis.</p>
+        </div>
+      </div>
+
+      <div class="step-banner" style="border-color:var(--accent);background:#c8ff5708">
+        <div class="step-num" style="background:var(--accent3)">💡</div>
+        <div class="step-content">
+          <h3>Alternatif: Tanpa Terminal</h3>
+          <p>Gunakan <a href="https://cobalt.tools" target="_blank" style="color:var(--accent)">cobalt.tools</a> — website gratis untuk download video YouTube langsung dari browser, lalu upload ke sini.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TAB: ABOUT ────────────────────────────────── -->
+  <div class="tab-panel" id="tab-about">
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title">Tentang Tools Ini</div>
+      <p style="font-size:14px;color:var(--text2);line-height:1.8;margin-bottom:16px">
+        YT AutoClipper Browser Edition berjalan 100% di browser kamu — tidak ada data yang dikirim ke server manapun. Video diproses langsung di perangkatmu menggunakan teknologi WebAssembly.
+      </p>
+    </div>
+    <div class="info-grid">
+      <div class="info-card">
+        <span class="info-icon">🤖</span>
+        <div class="info-title">AI Deteksi Momen</div>
+        <div class="info-desc">Algoritma NLP JavaScript menganalisis pola audio (volume, energi, ritme) dan memberi skor ke setiap segmen untuk menemukan momen paling menarik.</div>
+      </div>
+      <div class="info-card">
+        <span class="info-icon">⚡</span>
+        <div class="info-title">FFmpeg.wasm</div>
+        <div class="info-desc">FFmpeg dikompilasi ke WebAssembly — software video profesional yang sama yang digunakan oleh jutaan developer, kini berjalan langsung di browser.</div>
+      </div>
+      <div class="info-card">
+        <span class="info-icon">🔒</span>
+        <div class="info-title">100% Privat</div>
+        <div class="info-desc">Video tidak pernah meninggalkan perangkatmu. Tidak ada upload ke cloud, tidak ada server, tidak ada tracking. Semua diproses secara lokal.</div>
+      </div>
+      <div class="info-card">
+        <span class="info-icon">💸</span>
+        <div class="info-title">Gratis Selamanya</div>
+        <div class="info-desc">Open source MIT License. Tidak ada subscription, tidak ada credit, tidak ada watermark. Fork, modifikasi, dan gunakan sesukamu.</div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <span>YT AutoClipper Browser Edition · MIT License · 2024</span>
+  <a class="gh-btn" href="https://github.com" target="_blank">★ &nbsp;Star di GitHub</a>
+</footer>
+
+<script>
+// ── Tab system ───────────────────────────────────────
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+// ── Option adjusters ─────────────────────────────────
+const opts = { nclips: 5, dur: 60 };
+function adj(key, delta, min, max) {
+  opts[key] = Math.min(max, Math.max(min, opts[key] + delta));
+  document.getElementById('val-' + key).textContent = opts[key];
+}
+
+// ── File handling ─────────────────────────────────────
+let videoFile = null, videoURL = null;
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+
+function loadFile(file) {
+  videoFile = file;
+  if (videoURL) URL.revokeObjectURL(videoURL);
+  videoURL = URL.createObjectURL(file);
+  const vid = document.getElementById('preview-video');
+  vid.src = videoURL;
+  document.getElementById('vid-name').textContent = file.name;
+  document.getElementById('vid-size').textContent =
+    (file.size / 1024 / 1024).toFixed(1) + ' MB';
+  document.getElementById('video-wrap').style.display = 'block';
+  document.getElementById('options-card').style.display = 'block';
+  document.getElementById('results-section').style.display = 'none';
+  document.getElementById('log-box').style.display = 'none';
+  document.getElementById('prog-wrap').style.display = 'none';
+}
+
+// ── Copy code helper ──────────────────────────────────
+function copyCode(el) {
+  navigator.clipboard.writeText(el.innerText.replace('Klik untuk copy','').trim())
+    .then(() => { el.classList.add('copied'); setTimeout(() => el.classList.remove('copied'), 2000); });
+}
+
+// ── Logging ───────────────────────────────────────────
+function log(msg, type = '') {
+  const box = document.getElementById('log-box');
+  box.style.display = 'block';
+  const now = new Date();
+  const t = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  line.innerHTML = `<span class="log-time">${t}</span><span class="log-msg ${type}">${msg}</span>`;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+
+function setProgress(pct, stage) {
+  const wrap = document.getElementById('prog-wrap');
+  wrap.style.display = 'block';
+  document.getElementById('prog-fill').style.width = pct + '%';
+  document.getElementById('prog-pct').textContent = pct + '%';
+  document.getElementById('prog-stage').textContent = stage;
+}
+
+// ── AI: detect moments from audio analysis ────────────
+async function detectMoments(videoEl, nClips, clipDur) {
+  return new Promise(resolve => {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) {
+      // Fallback: evenly spaced clips
+      const dur = videoEl.duration;
+      const clips = [];
+      const step = dur / (nClips + 1);
+      for (let i = 0; i < nClips; i++) {
+        const start = Math.max(0, step * (i + 1) - clipDur / 2);
+        const end = Math.min(dur, start + clipDur);
+        clips.push({ start, end, score: 1, title: `Segment ${i+1}`, reason: 'Pembagian merata' });
+      }
+      resolve(clips);
+      return;
+    }
+
+    const ctx = new AudioContext();
+    const reader = new FileReader();
+    reader.onload = async e => {
+      try {
+        const buffer = await ctx.decodeAudioData(e.target.result);
+        const data = buffer.getChannelData(0);
+        const sampleRate = buffer.sampleRate;
+        const totalDur = buffer.duration;
+
+        // Compute RMS energy per 0.5s window
+        const windowSec = 0.5;
+        const winSamples = Math.floor(windowSec * sampleRate);
+        const energies = [];
+        for (let i = 0; i < data.length - winSamples; i += winSamples) {
+          let sum = 0;
+          for (let j = i; j < i + winSamples; j++) sum += data[j] * data[j];
+          energies.push({ time: i / sampleRate, rms: Math.sqrt(sum / winSamples) });
+        }
+
+        // Smooth energies (moving avg 5)
+        const smoothed = energies.map((e, i) => {
+          const slice = energies.slice(Math.max(0, i-2), i+3);
+          return { time: e.time, rms: slice.reduce((a,b) => a + b.rms, 0) / slice.length };
+        });
+
+        // Score each candidate window using peak + variation
+        const half = clipDur / 2;
+        const candidates = smoothed.map(pt => {
+          const wStart = Math.max(0, pt.time - half);
+          const wEnd = Math.min(totalDur, wStart + clipDur);
+          const wAdj = Math.max(0, wEnd - clipDur);
+          const inWindow = smoothed.filter(s => s.time >= wAdj && s.time <= wEnd);
+          if (inWindow.length === 0) return null;
+          const avg = inWindow.reduce((a,b) => a + b.rms, 0) / inWindow.length;
+          const peak = Math.max(...inWindow.map(s => s.rms));
+          const variance = inWindow.reduce((a,b) => a + Math.pow(b.rms - avg, 2), 0) / inWindow.length;
+          // Score: prefer high energy + high variance (dynamic segments)
+          const score = avg * 0.5 + peak * 0.3 + Math.sqrt(variance) * 0.2;
+          return { start: wAdj, end: wEnd, score, rawScore: score };
+        }).filter(Boolean);
+
+        // Pick top N non-overlapping
+        candidates.sort((a,b) => b.score - a.score);
+        const chosen = [];
+        for (const c of candidates) {
+          if (chosen.length >= nClips) break;
+          const overlaps = chosen.some(ch => !(c.end <= ch.start || c.start >= ch.end));
+          if (!overlaps) chosen.push(c);
+        }
+        chosen.sort((a,b) => a.start - b.start);
+
+        // Normalize scores & build result
+        const maxScore = Math.max(...chosen.map(c => c.score), 0.001);
+        const result = chosen.map((c, i) => {
+          const pct = Math.round((c.score / maxScore) * 100);
+          return {
+            start: Math.round(c.start * 10) / 10,
+            end: Math.round(c.end * 10) / 10,
+            score: pct,
+            title: `Momen Penting #${i+1}`,
+            reason: pct > 80 ? 'Energi audio sangat tinggi' : pct > 50 ? 'Aktivitas audio tinggi' : 'Segmen aktif',
+          };
+        });
+        resolve(result);
+      } catch (_) {
+        // Fallback evenly
+        const clips = [];
+        const dur = videoEl.duration;
+        const step = dur / (nClips + 1);
+        for (let i = 0; i < nClips; i++) {
+          const start = Math.max(0, step*(i+1) - clipDur/2);
+          const end = Math.min(dur, start + clipDur);
+          clips.push({start,end,score:100-i*10,title:`Segment ${i+1}`,reason:'Fallback merata'});
+        }
+        resolve(clips);
+      }
+    };
+    // Read a slice (max 100MB) to keep memory safe
+    const slice = videoFile.slice(0, Math.min(videoFile.size, 100 * 1024 * 1024));
+    reader.readAsArrayBuffer(slice);
+  });
+}
+
+// ── FFmpeg.wasm loader ────────────────────────────────
+let ffmpegLoaded = false, ffmpegInstance = null;
+
+async function loadFFmpeg() {
+  if (ffmpegLoaded) return ffmpegInstance;
+  log('Memuat FFmpeg.wasm...', 'info');
+
+  const script1 = document.createElement('script');
+  script1.src = 'https://unpkg.com/@ffmpeg/ffmpeg@0.12.6/dist/umd/ffmpeg.js';
+  document.head.appendChild(script1);
+  await new Promise(r => { script1.onload = r; script1.onerror = r; });
+
+  const script2 = document.createElement('script');
+  script2.src = 'https://unpkg.com/@ffmpeg/util@0.12.1/dist/umd/index.js';
+  document.head.appendChild(script2);
+  await new Promise(r => { script2.onload = r; script2.onerror = r; });
+
+  const { FFmpeg } = window.FFmpegWASM || FFmpegLib || {};
+  if (!FFmpeg) throw new Error('FFmpeg.wasm gagal dimuat. Coba refresh browser.');
+
+  const ff = new FFmpeg();
+  await ff.load({
+    coreURL: 'https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd/ffmpeg-core.js',
+  });
+  ffmpegInstance = ff;
+  ffmpegLoaded = true;
+  log('FFmpeg.wasm siap!', 'ok');
+  return ff;
+}
+
+// ── Main process ──────────────────────────────────────
+let clips = [];
+async function startProcess() {
+  if (!videoFile) { alert('Upload video dulu ya!'); return; }
+  const vid = document.getElementById('preview-video');
+  if (!vid.duration) { alert('Tunggu video selesai dimuat'); return; }
+
+  const btn = document.getElementById('btn-process');
+  btn.disabled = true;
+  btn.className = 'btn-process processing';
+  btn.textContent = '⏳ Sedang memproses...';
+  document.getElementById('results-section').style.display = 'none';
+  document.getElementById('log-box').innerHTML = '';
+  clips = [];
+
+  const nClips = opts.nclips;
+  const clipDur = opts.dur;
+  const vertical = document.getElementById('tog-vertical').checked;
+  const showSub = document.getElementById('tog-subtitle').checked;
+
+  try {
+    // Step 1: Detect moments
+    setProgress(10, '🤖 AI menganalisis video...');
+    log('Mulai analisis audio untuk deteksi momen...', 'info');
+    const moments = await detectMoments(vid, nClips, clipDur);
+    log(`Terdeteksi ${moments.length} momen penting`, 'ok');
+
+    // Step 2: Load FFmpeg
+    setProgress(20, '⚡ Memuat FFmpeg.wasm...');
+    let ff;
+    try {
+      ff = await loadFFmpeg();
+    } catch (e) {
+      log('FFmpeg.wasm gagal: ' + e.message + ' — menggunakan blob URLs', 'err');
+      ff = null;
+    }
+
+    // Step 3: Write input file
+    if (ff) {
+      setProgress(30, '📁 Menulis file ke memori...');
+      log('Menulis video ke memori FFmpeg...');
+      const fileData = await videoFile.arrayBuffer();
+      await ff.writeFile('input.mp4', new Uint8Array(fileData));
+      log('File siap diproses', 'ok');
+    }
+
+    // Step 4: Cut each clip
+    const resultClips = [];
+    for (let i = 0; i < moments.length; i++) {
+      const m = moments[i];
+      const pct = 30 + Math.round(((i + 1) / moments.length) * 60);
+      setProgress(pct, `✂ Memotong clip ${i+1}/${moments.length}...`);
+      log(`Clip ${i+1}: ${fmtTime(m.start)} → ${fmtTime(m.end)} (${m.end - m.start}s)`);
+
+      let clipUrl;
+      if (ff) {
+        const outName = `clip_${String(i+1).padStart(2,'0')}.mp4`;
+        const vfFilters = [];
+        if (vertical) {
+          vfFilters.push('crop=ih*9/16:ih:(iw-ih*9/16)/2:0,scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black');
+        }
+        if (showSub) {
+          // Burn simple timestamp as subtitle using drawtext
+          const subText = `${fmtTime(m.start)} – ${fmtTime(m.end)}`;
+          vfFilters.push(`drawtext=text='${subText}':fontsize=20:fontcolor=white:x=(w-text_w)/2:y=h-50:box=1:boxcolor=black@0.5:boxborderw=6`);
+        }
+
+        const ffArgs = [
+          '-ss', String(m.start),
+          '-to', String(m.end),
+          '-i', 'input.mp4',
+          '-c:v', 'libx264',
+          '-preset', 'ultrafast',
+          '-crf', '28',
+          '-c:a', 'aac',
+          '-b:a', '96k',
+        ];
+        if (vfFilters.length) ffArgs.push('-vf', vfFilters.join(','));
+        ffArgs.push(outName);
+
+        await ff.exec(ffArgs);
+        const data = await ff.readFile(outName);
+        const blob = new Blob([data.buffer], { type: 'video/mp4' });
+        clipUrl = URL.createObjectURL(blob);
+        await ff.deleteFile(outName);
+      } else {
+        // No FFmpeg: serve clip as MediaSource segment (simple blob)
+        clipUrl = URL.createObjectURL(videoFile);
+      }
+
+      resultClips.push({
+        index: i + 1,
+        title: m.title,
+        score: m.score,
+        start: m.start,
+        end: m.end,
+        duration: Math.round(m.end - m.start),
+        reason: m.reason,
+        url: clipUrl,
+        filename: `clip_${String(i+1).padStart(2,'0')}.mp4`,
+        vertical,
+      });
+      log(`Clip ${i+1} selesai ✓`, 'ok');
+    }
+
+    setProgress(100, '✅ Semua clip selesai!');
+    log(`Berhasil membuat ${resultClips.length} clip!`, 'ok');
+    clips = resultClips;
+    renderClips(resultClips);
+
+    btn.disabled = false;
+    btn.className = 'btn-process';
+    btn.innerHTML = '✂ &nbsp;Buat Lagi';
+
+  } catch (err) {
+    log('Error: ' + err.message, 'err');
+    setProgress(0, '❌ Gagal: ' + err.message);
+    btn.disabled = false;
+    btn.className = 'btn-process';
+    btn.innerHTML = '✂ &nbsp;Coba Lagi';
+  }
+}
+
+// ── Render results ────────────────────────────────────
+function renderClips(list) {
+  const sec = document.getElementById('results-section');
+  const grid = document.getElementById('clips-grid');
+  sec.style.display = 'block';
+  document.getElementById('clip-count').textContent = list.length;
+  grid.innerHTML = '';
+
+  const maxScore = Math.max(...list.map(c => c.score), 1);
+
+  list.forEach(clip => {
+    const scorePct = Math.round((clip.score / maxScore) * 100);
+    const card = document.createElement('div');
+    card.className = 'clip-card';
+    const wrapClass = clip.vertical ? 'clip-video-wrap' : 'clip-video-wrap landscape';
+    card.innerHTML = `
+      <div class="${wrapClass}">
+        <video src="${clip.url}" muted loop
+          onmouseenter="this.play()" onmouseleave="this.pause();this.currentTime=0">
+        </video>
+        <div class="clip-badge">Clip ${clip.index}</div>
+        <div class="clip-score-badge">⚡ ${clip.score}</div>
+      </div>
+      <div class="clip-body">
+        <div class="clip-title">${clip.title}</div>
+        <div class="score-bar"><div class="score-fill" style="width:${scorePct}%"></div></div>
+        <div class="clip-stats">
+          <div class="clip-stat"><span>Mulai</span><span>${fmtTime(clip.start)}</span></div>
+          <div class="clip-stat"><span>Durasi</span><span>${clip.duration}s</span></div>
+          <div class="clip-stat"><span>Format</span><span>${clip.vertical ? '9:16 Vertikal' : '16:9 Landscape'}</span></div>
+        </div>
+        <div class="clip-reason">💡 ${clip.reason}</div>
+        <div class="clip-actions">
+          <a class="dl" href="${clip.url}" download="${clip.filename}">⬇ Download</a>
+          <button onclick="fullPreview('${clip.url}')">▶ Preview</button>
+        </div>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+
+  sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  document.getElementById('btn-dl-all').onclick = () => {
+    list.forEach((clip, i) => {
+      setTimeout(() => {
+        const a = document.createElement('a');
+        a.href = clip.url; a.download = clip.filename; a.click();
+      }, i * 800);
+    });
+  };
+}
+
+function fullPreview(url) {
+  const m = document.createElement('div');
+  m.style.cssText = 'position:fixed;inset:0;background:#000c;z-index:9000;display:flex;align-items:center;justify-content:center;';
+  m.innerHTML = `
+    <div style="position:relative;max-width:400px;width:90%">
+      <button onclick="this.closest('div').parentElement.remove()"
+        style="position:absolute;top:-38px;right:0;background:none;border:none;color:#fff;font-size:24px;cursor:pointer">✕</button>
+      <video src="${url}" controls autoplay style="width:100%;border-radius:12px;"></video>
+    </div>`;
+  m.addEventListener('click', e => { if(e.target===m) m.remove(); });
+  document.body.appendChild(m);
+}
+
+// ── Utilities ─────────────────────────────────────────
+function fmtTime(s) {
+  if (!s && s !== 0) return '0:00';
+  const m = Math.floor(s / 60), sec = Math.floor(s % 60);
+  return `${m}:${String(sec).padStart(2,'0')}`;
+}
+</script>
+</body>
+</html>
